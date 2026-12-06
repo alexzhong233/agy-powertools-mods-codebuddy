@@ -4,7 +4,7 @@
 
 ## 功能
 
-- **本地子智能体 MCP**：`codebuddy_list_models`、`codebuddy_ask`、`codebuddy_worker_run`，支持并行 worker（`waitMs: 0` 启动 + `waitOnly: true` 轮询）。
+- **本地子智能体 MCP**：`codebuddy_list_models`（支持 `forceCatalog`/`conversationId`/`includeCredits`）、`codebuddy_ask`、`codebuddy_worker_run`，支持并行 worker（`waitMs: 0` 启动 + `waitOnly: true` 轮询）。
 - **四档权限**：`read-only`、`workspace-write`、`workspace-exec`、`full-access`；`workspace-write` 带工作区越界守护，且禁用 Shell 工具。
 - **本地积分统计**：只读解析 `~/.codebuddy` 的本地记录，按自然月展示用量与重置日。
 - **Aux-Pane 面板**：独立的 Sidecar 工作区，不改动 Antigravity 本体。

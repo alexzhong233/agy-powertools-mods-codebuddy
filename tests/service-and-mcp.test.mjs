@@ -497,6 +497,10 @@ test('MCP initialize, ping, and tools/list match the JSON-RPC contract', async (
     'codebuddy_worker_run'
   ]);
   assert.equal(list.result.tools[0].inputSchema.additionalProperties, false);
+  assert.deepEqual(
+    Object.keys(list.result.tools[0].inputSchema.properties).sort(),
+    ['conversationId', 'force', 'forceCatalog', 'includeCredits']
+  );
 });
 
 test('MCP handles malformed messages, notifications, and batches', async () => {
@@ -525,9 +529,15 @@ test('MCP tools/call dispatches list_models and ask with structured content', as
     jsonrpc: '2.0',
     id: 10,
     method: 'tools/call',
-    params: { name: 'codebuddy_list_models', arguments: {} }
+    params: {
+      name: 'codebuddy_list_models',
+      arguments: { forceCatalog: true, conversationId: 'conv-1', includeCredits: true }
+    }
   });
   assert.equal(toolPayload(models).defaultModel, 'm1');
+  assert.deepEqual(toolPayload(models).credits, { monthCredits: 1, remainingPercent: 90 });
+  assert.ok(Array.isArray(toolPayload(models).activeWorkers));
+  assert.ok(Array.isArray(toolPayload(models).recentWorkers));
   assert.deepEqual(models.result.structuredContent, toolPayload(models));
 
   const answer = await server.handleMessage({

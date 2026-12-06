@@ -53,12 +53,27 @@ function toolDefinitions() {
   return [
     {
       name: 'codebuddy_list_models',
-      description: 'List detected CodeBuddy CLI models, defaults, and availability.',
+      description: 'List detected local CodeBuddy CLI availability, model catalog, default model/effort, active/recent worker sessions, and optional local credit usage.',
       inputSchema: {
         type: 'object',
         additionalProperties: false,
         properties: {
-          force: { type: 'boolean', description: 'Bypass the model cache and re-detect.' }
+          forceCatalog: {
+            type: 'boolean',
+            description: 'Optional flag to bypass the cache and force-refresh local CodeBuddy CLI detection and model catalog.'
+          },
+          force: {
+            type: 'boolean',
+            description: 'Alias for forceCatalog to bypass the model cache and re-detect.'
+          },
+          conversationId: {
+            type: 'string',
+            description: 'Optional Antigravity conversation ID to filter activeWorkers and recentWorkers.'
+          },
+          includeCredits: {
+            type: 'boolean',
+            description: 'Optional flag to include local monthly CodeBuddy credit usage telemetry.'
+          }
         }
       }
     },
@@ -276,8 +291,26 @@ export function createCodebuddyMcpServer({
   });
 
   async function listModels(args) {
-    const force = Boolean(args?.force);
-    return svc.getCatalog({ force });
+    const force = Boolean(args?.force || args?.forceCatalog);
+    const catalog = await svc.getCatalog({ force });
+    const conversationId = typeof args?.conversationId === 'string' && args.conversationId.trim()
+      ? args.conversationId.trim()
+      : undefined;
+    const allSessions = typeof svc.sessions?.listSessions === 'function'
+      ? svc.sessions.listSessions({ ...(conversationId ? { conversationId } : {}), limit: 20 })
+      : [];
+    const list = Array.isArray(allSessions) ? allSessions : [];
+    const activeWorkers = list.filter(s => isActiveStatus(s?.status)).map(s => runSnapshot(svc, s.id || s.sessionId));
+    const recentWorkers = list.filter(s => !isActiveStatus(s?.status)).map(s => toWorkerPayload(s, { stillRunning: false }));
+    const out = {
+      ...catalog,
+      activeWorkers,
+      recentWorkers
+    };
+    if (args?.includeCredits === true && typeof svc.getCredits === 'function') {
+      out.credits = await svc.getCredits({ force });
+    }
+    return out;
   }
 
   async function ask(args) {

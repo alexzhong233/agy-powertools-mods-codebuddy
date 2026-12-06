@@ -11,7 +11,7 @@ These tools drive the **local** `codebuddy` CLI installed on the user's machine.
 
 | Tool | Use |
 | --- | --- |
-| `codebuddy_list_models` | Discover available model slugs, default model/effort and reasoning tiers from `codebuddy --help` and read-only `~/.codebuddy` metadata. Call this before choosing a model. |
+| `codebuddy_list_models` | Discover available model slugs, default model/effort, active/recent workers, and optional monthly credits (`forceCatalog`, `conversationId`, `includeCredits`). |
 | `codebuddy_ask` | One question to one subagent. Returns the final text, steps, usage, and a `sessionId` for resume. |
 | `codebuddy_worker_run` | Launch one or more isolated worker runs in a named workspace. Supports fire-and-poll parallelism. |
 

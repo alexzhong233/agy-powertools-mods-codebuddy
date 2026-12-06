@@ -4,7 +4,7 @@ An independent companion plugin that exposes the user's **local** `codebuddy` CL
 
 ## Features
 
-- **Local subagent MCP**: `codebuddy_list_models`, `codebuddy_ask`, `codebuddy_worker_run`, including parallel workers (`waitMs: 0` to start, `waitOnly: true` to poll).
+- **Local subagent MCP**: `codebuddy_list_models` (supports `forceCatalog`/`conversationId`/`includeCredits`), `codebuddy_ask`, `codebuddy_worker_run`, including parallel workers (`waitMs: 0` to start, `waitOnly: true` to poll).
 - **Four permission tiers**: `read-only`, `workspace-write`, `workspace-exec`, `full-access`. `workspace-write` enforces a workspace boundary guard and disables shell tools.
 - **Local credit tracking**: reads `~/.codebuddy` records in read-only mode and reports usage and reset day per calendar month.
 - **Aux-Pane sidecar**: an independent workspace panel; Antigravity itself is untouched.
