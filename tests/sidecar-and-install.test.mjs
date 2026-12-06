@@ -324,3 +324,26 @@ test('installPlugin refuses a target nested inside the source tree', () => {
     /must not be inside the source directory/
   );
 });
+
+test('installPlugin syncs files in-place and prunes stale entries without deleting root', () => {
+  const mockHome = makeMockHome();
+  const source = makeMockSource();
+  installPlugin({ source, home: mockHome.home, platform: 'linux', env: {} });
+
+  const { pluginDir } = installationPaths(mockHome.home);
+  const staleFile = join(pluginDir, 'old-obsolete.txt');
+  const staleNested = join(pluginDir, 'stale-dir', 'old.txt');
+  writeFileSync(staleFile, 'stale');
+  mkdirSync(join(pluginDir, 'stale-dir'), { recursive: true });
+  writeFileSync(staleNested, 'stale-nested');
+
+  mkdirSync(join(source, 'scripts'), { recursive: true });
+  writeFileSync(join(source, 'scripts', 'codebuddy-mcp.mjs'), '// updated\n');
+
+  const second = installPlugin({ source, home: mockHome.home, platform: 'linux', env: {} });
+  assert.equal(second.ok, true);
+  assert.equal(existsSync(staleFile), false);
+  assert.equal(existsSync(join(pluginDir, 'stale-dir')), false);
+  assert.equal(existsSync(join(pluginDir, 'lib', 'hello.mjs')), true);
+  assert.equal(readFileSync(join(pluginDir, 'scripts', 'codebuddy-mcp.mjs'), 'utf8'), '// updated\n');
+});
