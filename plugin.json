@@ -1,0 +1,8 @@
+{
+  "name": "agy-powertools-mods-codebuddy",
+  "displayName": "CodeBuddy Subagent",
+  "version": "0.1.0",
+  "author": "alexzhong233",
+  "description": "Standalone local CodeBuddy CLI subagent MCP, local monthly credit tracker, and Aux-Pane worker workspace for Antigravity 2.0.",
+  "logo": "assets/logo.svg"
+}

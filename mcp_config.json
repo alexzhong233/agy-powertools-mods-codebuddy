@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "codebuddy": {
+      "command": "node",
+      "args": ["./scripts/codebuddy-mcp.mjs"],
+      "env": {
+        "NODE_USE_ENV_PROXY": "0"
+      }
+    }
+  }
+}
