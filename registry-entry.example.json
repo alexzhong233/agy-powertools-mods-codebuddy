@@ -6,12 +6,12 @@
   "releasesUrl": "https://github.com/alexzhong233/agy-powertools-mods-codebuddy/releases",
   "category": "extension",
   "summary": {
-    "zh-CN": "独立集成本地 CodeBuddy CLI 子智能体（四档权限与工作区越界守护）、本地月度积分统计及原生右侧辅助工作区面板。",
-    "en": "Standalone local CodeBuddy CLI subagent MCP (4-tier permissions & workspace boundary guard), monthly local credit tracker, and Aux-Pane workspace."
+    "zh-CN": "将本机 CodeBuddy CLI 接入 Powertools 原生子智能体后端适配器，并提供月度本地积分统计、CLI 状态与更新检查 Aux-Pane。",
+    "en": "Bridges local CodeBuddy CLI into Powertools native Subagent Adapter Protocol v1, plus a slim Aux-Pane for monthly credit tracking and update checks."
   },
   "riskNote": {
-    "zh-CN": "第三方独立维护伴生插件。注册本地 MCP 与 Aux-Pane Sidecar，仅调用用户本机 codebuddy CLI 并只读解析 ~/.codebuddy 本地记录；不修改 app.asar 或 Powertools 本体，不触碰 Antigravity OAuth 凭据，自身配置隔离存于 plugin_data/agy-powertools-mods-codebuddy。",
-    "en": "Independently maintained companion mod. Registers a local MCP server and Aux-Pane Sidecar, invokes only the user's local codebuddy CLI, and reads ~/.codebuddy logs in read-only mode; never modifies app.asar or Powertools files, never accesses Antigravity credentials, and scopes its own state to plugin_data/agy-powertools-mods-codebuddy."
+    "zh-CN": "第三方独立维护伴生插件。注册 subagent-adapter.json 原生子智能体后端与 Aux-Pane Sidecar，仅在显式开启信任开关后调用本机 codebuddy CLI 并只读解析 ~/.codebuddy 本地记录；仅在手动点击检查更新时向 GitHub Releases API 发起只读请求，不自动下载或执行远端代码，不触碰 Antigravity OAuth 凭据，自身配置隔离存于 plugin_data/agy-powertools-mods-codebuddy。",
+    "en": "Independently maintained companion mod. Provides subagent-adapter.json and a slim Aux-Pane Sidecar, invokes only the user's local codebuddy CLI after explicit trust opt-in, and reads ~/.codebuddy logs in read-only mode; contacts the GitHub Releases API only on explicit manual update checks without downloading or executing remote code, never accesses Antigravity credentials, and scopes state to plugin_data/agy-powertools-mods-codebuddy."
   },
   "legacyCompatible": false,
   "recommendedNaming": "agy-powertools-mods-*"

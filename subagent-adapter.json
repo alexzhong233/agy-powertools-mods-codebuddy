@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "codebuddy",
+  "displayName": "CodeBuddy CLI",
+  "runtime": "node",
+  "entry": "adapter.mjs",
+  "defaultModel": "",
+  "description": {
+    "zh-CN": "将本机 CodeBuddy CLI 接入 Powertools 原生子智能体面板与官方 MCP（四档权限与工作区越界守护）。",
+    "en": "Bridge local CodeBuddy CLI into Powertools native Subagents and official MCP (4-tier permissions & workspace boundary guard)."
+  },
+  "capabilities": {
+    "streaming": true,
+    "resume": true,
+    "images": false,
+    "efforts": ["minimal", "low", "medium", "high", "xhigh", "max"],
+    "permissions": ["read-only", "workspace-write", "workspace-exec", "full-access"]
+  }
+}

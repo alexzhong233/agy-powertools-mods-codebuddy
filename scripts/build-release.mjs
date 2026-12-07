@@ -13,7 +13,8 @@ const EXCLUDED_DIRS = new Set(['.git', 'dist', 'node_modules', 'tests']);
 const REQUIRED_FILES = [
   'package.json',
   'plugin.json',
-  'mcp_config.json',
+  'subagent-adapter.json',
+  'adapter.mjs',
   'LICENSE',
   'assets/logo.svg',
   'lib/atomic-fs.mjs',
@@ -26,7 +27,6 @@ const REQUIRED_FILES = [
   'lib/worker-process.mjs',
   'sidecars/codebuddy/sidecar.json',
   'sidecars/codebuddy/main.mjs',
-  'scripts/codebuddy-mcp.mjs',
   'scripts/install.mjs',
   'scripts/uninstall.mjs',
   'scripts/build-release.mjs',
@@ -34,7 +34,6 @@ const REQUIRED_FILES = [
   'uninstall.ps1',
   'install.sh',
   'uninstall.sh',
-  'skills/codebuddy-subagent/SKILL.md',
   'README.md',
   'README_EN.md'
 ];

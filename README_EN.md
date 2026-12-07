@@ -1,14 +1,22 @@
 # agy-powertools-mods-codebuddy
 
-An independent companion plugin that exposes the user's **local** `codebuddy` CLI to Antigravity 2.0 as MCP tools, with a local monthly credit tracker and an Aux-Pane workspace.
+An independent CodeBuddy companion mod (v0.2.0): it bridges the user's **local** `codebuddy` CLI into Powertools' native Subagents panel and official MCP through the Companion Subagent Adapter Protocol v1 (`subagent-adapter.json` + `adapter.mjs`), and keeps an Aux-Pane Sidecar for local monthly credit tracking, CLI status, and settings.
 
 ## Features
 
-- **Local subagent MCP**: `codebuddy_list_models` (supports `forceCatalog`/`conversationId`/`includeCredits`), `codebuddy_ask`, `codebuddy_worker_run`, including parallel workers (`waitMs: 0` to start, `waitOnly: true` to poll).
+- **Native subagent backend**: registered via `subagent-adapter.json` (schemaVersion 1) and served by `adapter.mjs`, exposed in Powertools' native Subagents panel and official MCP endpoints (`mod:codebuddy::default` / `mod:codebuddy::<model>`); supports streaming, session resume, and effort levels.
 - **Four permission tiers**: `read-only`, `workspace-write`, `workspace-exec`, `full-access`. `workspace-write` enforces a workspace boundary guard and disables shell tools.
-- **Local credit tracking**: reads `~/.codebuddy` records in read-only mode and reports usage and reset day per calendar month.
-- **Aux-Pane sidecar**: an independent workspace panel; Antigravity itself is untouched.
+- **Zero duplicate UI / MCP**: the former standalone MCP (`mcp_config.json` / `codebuddy-mcp`) as well as duplicate worker cards and model/effort/permission/enable toggles already handled by Powertools have been removed.
+- **Aux-Pane sidecar**: focused strictly on monthly local credit tracking, CLI/catalog status, monthly credit limit & reset day settings, and a manual GitHub Release update check.
 - **Zero dependencies**: installer and runtime use only Node.js built-in modules.
+
+## Enable in Powertools
+
+After installation, turn on the explicit trust switch before Powertools loads `subagent-adapter.json` and runs `adapter.mjs`:
+
+Settings -> Advanced -> Companion Mods -> Enable as subagent backend.
+
+Once enabled, pick CodeBuddy CLI in the native Subagents panel, or call it through the official MCP tools `mod:codebuddy::default` (default model) / `mod:codebuddy::<model>` (specific model). While the switch is off, `adapter.mjs` is not executed and the local CLI is not invoked.
 
 ## Requirements
 
@@ -16,7 +24,7 @@ Node.js **>= 22.13**. On Windows this can come from `node` on PATH or from `%APP
 
 ## Install
 
-The plugin is copied to `~/.gemini/config/plugins/agy-powertools-mods-codebuddy/`, and only `plugins["agy-powertools-mods-codebuddy"] = { "enabled": true }` is written into `~/.gemini/config/config.json`.
+The plugin is copied to `~/.gemini/config/plugins/agy-powertools-mods-codebuddy/`, and only `plugins["agy-powertools-mods-codebuddy"] = { "enabled": true }` is written into `~/.gemini/config/config.json`. Installation copies runtime files including `subagent-adapter.json`, `adapter.mjs`, and the Sidecar.
 
 ### Windows (PowerShell)
 
@@ -67,10 +75,12 @@ Uninstall removes the plugin directory and its config entry. `plugin_data/agy-po
 node scripts/build-release.mjs
 ```
 
-This writes `dist/agy-powertools-mods-codebuddy-v<version>.bundle.gz`, its `.sha256`, and a `.zip` (via PowerShell `Compress-Archive` or `zip` when available), then prints a JSON summary. Required files and a zero-symlink bundle are validated first.
+This writes `dist/agy-powertools-mods-codebuddy-v<version>.bundle.gz`, its `.sha256`, and a `.zip` (via PowerShell `Compress-Archive` or `zip` when available), then prints a JSON summary. Required files (including `subagent-adapter.json` and `adapter.mjs`) and a zero-symlink bundle are validated first.
 
 ## Security and privacy disclosure
 
+- **`adapter.mjs` runs only after explicit trust opt-in**: Powertools loads `subagent-adapter.json` and executes `adapter.mjs` only after the user enables "Enable as subagent backend"; while off, the local CLI is not invoked.
+- **Manual-only update check**: clicking "Check updates" in the Aux-Pane performs a read-only GET request to `api.github.com/repos/alexzhong233/agy-powertools-mods-codebuddy/releases/latest`; no background polling occurs, and remote code is never downloaded or executed.
 - **Read-only `~/.codebuddy`**: only `settings.json`, `local_storage/*.info` and `projects/*.jsonl` are read for model and credit information; that directory is never written.
 - **Local `codebuddy` CLI only**: every subagent action goes through the CLI the user installed. This plugin makes no remote model calls and does not upload those files.
 - **Zero Antigravity credential access**: no OAuth token or Antigravity credential is read, transmitted, or stored.

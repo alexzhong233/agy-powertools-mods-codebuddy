@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { renderAuxPaneHtml, startSidecarWebUi } from '../lib/sidecar-ui.mjs';
+import { checkPluginUpdate, compareSemver, renderAuxPaneHtml, startSidecarWebUi } from '../lib/sidecar-ui.mjs';
 import { PLUGIN_ID, installPlugin, installationPaths, uninstallPlugin } from '../lib/lifecycle.mjs';
 
 const TEST_TOKEN = 'test-sidecar-token-123';
@@ -72,7 +72,14 @@ before(async () => {
     token: TEST_TOKEN,
     version: 'test-1.0',
     service,
-    env: { AGY_SIDECAR_PRELOAD_JS: preloadPath, AGY_SIDECAR_LANGUAGE: 'en' }
+    env: { AGY_SIDECAR_PRELOAD_JS: preloadPath, AGY_SIDECAR_LANGUAGE: 'en' },
+    checkUpdate: async ({ currentVersion }) => ({
+      ok: true,
+      currentVersion,
+      latestVersion: '0.3.0',
+      hasUpdate: true,
+      releaseUrl: 'https://github.com/alexzhong233/agy-powertools-mods-codebuddy/releases/tag/v0.3.0'
+    })
   });
   baseUrl = `http://127.0.0.1:${server.address().port}`;
 });
@@ -205,6 +212,59 @@ test('sidecar source uses no raw-HTML or eval sinks and reuses host CSS variable
   assert.equal(escaped.includes('"><script>'), false);
   assert.equal(escaped.includes('<script>alert(1)</script>'), false);
   assert.match(escaped, /&quot;&gt;&lt;script&gt;/);
+
+  for (const removedId of [
+    'ptmod-codebuddy-enabled',
+    'ptmod-codebuddy-default-model',
+    'ptmod-codebuddy-default-effort',
+    'ptmod-codebuddy-permission'
+  ]) {
+    assert.equal(source.includes(removedId), false, `Duplicate setting ID should be removed: ${removedId}`);
+  }
+  assert.equal(source.includes('ptmod-codebuddy-check-updates'), true);
+});
+
+test('sidecar /api/update/check enforces auth and compares GitHub release versions safely', async () => {
+  const unauth = await request('/api/update/check');
+  assert.equal(unauth.status, 401);
+
+  const wrongMethod = await request('/api/update/check', { token: TEST_TOKEN, method: 'POST' });
+  assert.equal(wrongMethod.status, 405);
+  assert.equal(wrongMethod.headers.get('allow'), 'GET');
+
+  const okRes = await request('/api/update/check', { token: TEST_TOKEN });
+  assert.equal(okRes.status, 200);
+  const okBody = await okRes.json();
+  assert.equal(okBody.ok, true);
+  assert.equal(okBody.hasUpdate, true);
+  assert.equal(okBody.latestVersion, '0.3.0');
+
+  assert.equal(compareSemver('0.3.0', '0.2.0'), 1);
+  assert.equal(compareSemver('v0.2.0', '0.2.0'), 0);
+  assert.equal(compareSemver('0.1.9', '0.2.0'), -1);
+
+  const upToDate = await checkPluginUpdate({
+    currentVersion: '0.2.0',
+    fetchFn: async () => ({
+      ok: true,
+      json: async () => ({
+        tag_name: 'v0.2.0',
+        html_url: 'https://evil.example.com/phish',
+        published_at: '2026-12-07T00:00:00Z'
+      })
+    })
+  });
+  assert.equal(upToDate.ok, true);
+  assert.equal(upToDate.hasUpdate, false);
+  assert.equal(upToDate.latestVersion, '0.2.0');
+  assert.equal(upToDate.releaseUrl, 'https://github.com/alexzhong233/agy-powertools-mods-codebuddy/releases');
+
+  const failed = await checkPluginUpdate({
+    currentVersion: '0.2.0',
+    fetchFn: async () => ({ ok: false, status: 403 })
+  });
+  assert.equal(failed.ok, false);
+  assert.match(failed.error, /403/);
 });
 
 // ---------------------------------------------------------------------------
@@ -337,13 +397,14 @@ test('installPlugin syncs files in-place and prunes stale entries without deleti
   mkdirSync(join(pluginDir, 'stale-dir'), { recursive: true });
   writeFileSync(staleNested, 'stale-nested');
 
-  mkdirSync(join(source, 'scripts'), { recursive: true });
-  writeFileSync(join(source, 'scripts', 'codebuddy-mcp.mjs'), '// updated\n');
+  writeFileSync(join(source, 'adapter.mjs'), '// updated\n');
+  writeFileSync(join(source, 'subagent-adapter.json'), '{"schemaVersion":1}\n');
 
   const second = installPlugin({ source, home: mockHome.home, platform: 'linux', env: {} });
   assert.equal(second.ok, true);
   assert.equal(existsSync(staleFile), false);
   assert.equal(existsSync(join(pluginDir, 'stale-dir')), false);
   assert.equal(existsSync(join(pluginDir, 'lib', 'hello.mjs')), true);
-  assert.equal(readFileSync(join(pluginDir, 'scripts', 'codebuddy-mcp.mjs'), 'utf8'), '// updated\n');
+  assert.equal(readFileSync(join(pluginDir, 'adapter.mjs'), 'utf8'), '// updated\n');
+  assert.equal(existsSync(join(pluginDir, 'subagent-adapter.json')), true);
 });
