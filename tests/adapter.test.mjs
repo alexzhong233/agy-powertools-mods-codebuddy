@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  createEventTranslator,
   formatProbeResult,
   handleAdapterRequest,
   readPluginSettings,
@@ -343,4 +344,50 @@ test('CLI smoke: probe without CLI on PATH emits one available:false JSON line',
   assert.equal(payload.available, false);
   assert.equal(payload.version, '');
   assert.deepEqual(payload.models, []);
+});
+
+test('createEventTranslator reports single-turn context usage and early cached contextWindow', () => {
+  const events = [];
+  const translator = createEventTranslator({
+    emit: ev => events.push(ev),
+    ephemeral: false,
+    resolveContextWindow: model => (model === 'deepseek-v4.1-flash' ? 1_000_000 : 0)
+  });
+
+  translator.onUpdate({
+    sessionId: 'cb_sess_1',
+    resolvedModel: 'deepseek-v4.1-flash',
+    phase: 'thinking',
+    steps: [],
+    usage: { inputTokens: 4_340_524, outputTokens: 28_795, cachedInputTokens: 4_243_456, totalTokens: 4_369_319 },
+    lastInputTokens: 166_418,
+    lastCachedTokens: 166_144,
+    contextWindow: null
+  });
+
+  const init = events.find(e => e.type === 'init');
+  assert.equal(init.contextWindow, 1_000_000);
+  assert.equal(init.sessionId, 'cb_sess_1');
+
+  const usageEvent = events.find(e => e.type === 'usage');
+  assert.equal(usageEvent.inputTokens, 166_418);
+  assert.equal(usageEvent.cachedInputTokens, 166_144);
+  assert.equal(usageEvent.outputTokens, 28_795);
+  assert.equal(usageEvent.totalTokens, 195_213);
+  assert.equal(usageEvent.contextWindow, 1_000_000);
+
+  translator.done({
+    sessionId: 'cb_sess_1',
+    resolvedModel: 'deepseek-v4.1-flash',
+    text: 'done',
+    usage: { inputTokens: 4_340_524, outputTokens: 28_795, cachedInputTokens: 4_243_456, totalTokens: 4_369_319 },
+    lastInputTokens: 166_418,
+    lastCachedTokens: 166_144,
+    contextWindow: 960_000
+  });
+
+  const doneEvent = events.find(e => e.type === 'done');
+  assert.equal(doneEvent.contextWindow, 960_000);
+  assert.equal(doneEvent.usage.inputTokens, 166_418);
+  assert.equal(doneEvent.usage.totalTokens, 195_213);
 });

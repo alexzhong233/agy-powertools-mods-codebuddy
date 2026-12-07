@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import {
   detectCodebuddyBinary,
   listCodebuddyModels,
+  readCodebuddyLocalStorageMetadata,
   runCodebuddyExec
 } from './lib/codebuddy-bridge.mjs';
 import { createSettingsStore, resolveDataDir } from './lib/settings.mjs';
@@ -150,6 +151,50 @@ function normalizeUsage(raw) {
   };
 }
 
+function normalizeContextUsage(payload) {
+  const rawUsage = normalizeUsage(payload?.usage);
+  const contextInput = toCount(payload?.lastInputTokens)
+    || toCount(payload?.codebuddyContextWindow?.usedTokens);
+  if (contextInput <= 0) return rawUsage;
+
+  const rawCached = toCount(payload?.lastCachedTokens)
+    || toCount(payload?.codebuddyContextWindow?.cachedTokens);
+  const cachedInputTokens = Math.min(contextInput, rawCached);
+  const outputTokens = rawUsage.outputTokens;
+  return {
+    inputTokens: contextInput,
+    outputTokens,
+    cachedInputTokens,
+    totalTokens: contextInput + outputTokens
+  };
+}
+
+function resolveLocalContextWindow(metaByModel, ...modelCandidates) {
+  if (!(metaByModel instanceof Map) || metaByModel.size === 0) return 0;
+  for (const candidate of modelCandidates) {
+    const slug = cleanString(candidate);
+    if (!slug || slug === 'default') continue;
+    const direct = metaByModel.get(slug);
+    const directWindow = toContextWindow(direct?.contextWindow);
+    if (directWindow) return directWindow;
+
+    const lower = slug.toLowerCase();
+    for (const [key, entry] of metaByModel.entries()) {
+      if (String(key).toLowerCase() === lower) {
+        const matchedWindow = toContextWindow(entry?.contextWindow);
+        if (matchedWindow) return matchedWindow;
+      }
+    }
+  }
+  for (const entry of metaByModel.values()) {
+    if (entry?.isDefault) {
+      const defWindow = toContextWindow(entry.contextWindow);
+      if (defWindow) return defWindow;
+    }
+  }
+  return 0;
+}
+
 function appendDelta(previous, next) {
   const before = typeof previous === 'string' ? previous : '';
   const after = typeof next === 'string' ? next : '';
@@ -171,7 +216,7 @@ function mapPhase(value) {
   return '';
 }
 
-function createEventTranslator({ emit, ephemeral = false }) {
+export function createEventTranslator({ emit, ephemeral = false, resolveContextWindow } = {}) {
   let initialized = false;
   let terminal = false;
   let lastPhase = '';
@@ -271,17 +316,27 @@ function createEventTranslator({ emit, ephemeral = false }) {
     }
   };
 
+  const effectiveContextWindow = (payload, model) => {
+    const runtimeWindow = contextWindowFrom(payload);
+    if (runtimeWindow) return runtimeWindow;
+    if (typeof resolveContextWindow === 'function') {
+      return toContextWindow(resolveContextWindow(cleanString(model) || activeModel));
+    }
+    return 0;
+  };
+
   const onUpdate = snapshot => {
     if (!snapshot || typeof snapshot !== 'object' || terminal) return;
     const steps = Array.isArray(snapshot.steps) ? snapshot.steps : [];
     const model = cleanString(snapshot.resolvedModel || snapshot.model);
     if (model) activeModel = model;
 
+    const window = effectiveContextWindow(snapshot, model);
     if (!initialized) {
       emitInit({
         sessionId: snapshot.sessionId || snapshot.codebuddySessionId,
         model,
-        contextWindow: contextWindowFrom(snapshot)
+        contextWindow: window
       });
     }
 
@@ -314,9 +369,8 @@ function createEventTranslator({ emit, ephemeral = false }) {
       if (text.delta) safeEmit({ type: 'delta', text: text.delta });
     }
 
-    const usage = normalizeUsage(snapshot.usage);
+    const usage = normalizeContextUsage(snapshot);
     if (usage.totalTokens > 0) {
-      const window = contextWindowFrom(snapshot);
       const usageKey = [
         usage.inputTokens,
         usage.outputTokens,
@@ -335,15 +389,16 @@ function createEventTranslator({ emit, ephemeral = false }) {
 
   const done = result => {
     if (terminal) return;
+    const model = cleanString(result?.resolvedModel) || activeModel;
+    const window = effectiveContextWindow(result, model);
     if (!initialized) {
       emitInit({
         sessionId: result?.sessionId || result?.codebuddySessionId,
-        model: result?.resolvedModel,
-        contextWindow: contextWindowFrom(result)
+        model,
+        contextWindow: window
       });
     }
 
-    const model = cleanString(result?.resolvedModel) || activeModel;
     const event = { type: 'done' };
     if (typeof result?.text === 'string' && result.text) event.text = result.text;
     if (!ephemeral) {
@@ -354,9 +409,8 @@ function createEventTranslator({ emit, ephemeral = false }) {
     }
     if (model) event.model = model;
 
-    const usage = normalizeUsage(result?.usage);
+    const usage = normalizeContextUsage(result);
     if (usage.totalTokens > 0) event.usage = usage;
-    const window = contextWindowFrom(result);
     if (window) event.contextWindow = window;
     finishWith(event);
   };
@@ -515,7 +569,12 @@ export async function runExecAction(request = {}, context = {}) {
     : (typeof ctx.onEvent === 'function'
       ? ctx.onEvent
       : event => writeJsonLine(ctx.stdout, event));
-  const translator = createEventTranslator({ emit, ephemeral });
+  let resolveContextWindow = () => 0;
+  const translator = createEventTranslator({
+    emit,
+    ephemeral,
+    resolveContextWindow: candidate => resolveContextWindow(candidate)
+  });
 
   const controller = new AbortController();
   const externalSignal = ctx.signal;
@@ -568,6 +627,14 @@ export async function runExecAction(request = {}, context = {}) {
     const reasoningEffort = requestedEffort && requestedEffort.toLowerCase() !== 'none'
       ? requestedEffort
       : '';
+
+    let metaByModel = new Map();
+    try {
+      metaByModel = readCodebuddyLocalStorageMetadata({ home, env }).metaByModel;
+    } catch {
+      metaByModel = new Map();
+    }
+    resolveContextWindow = candidate => resolveLocalContextWindow(metaByModel, candidate, model);
 
     const result = await runCodebuddyExec({
       binPath: detected.path,
