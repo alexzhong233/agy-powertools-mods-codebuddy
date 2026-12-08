@@ -1,6 +1,6 @@
 # agy-powertools-mods-codebuddy
 
-An independent CodeBuddy companion mod (v0.2.2): it bridges the user's **local** `codebuddy` CLI into Powertools' native Subagents panel and official MCP through the Companion Subagent Adapter Protocol v1 (`subagent-adapter.json` + `adapter.mjs`), and keeps an Aux-Pane Sidecar for local monthly credit tracking, CLI status, and settings.
+An independent CodeBuddy companion mod (v0.2.3): it bridges the user's **local** `codebuddy` CLI into Powertools' native Subagents panel and official MCP through the Companion Subagent Adapter Protocol v1 (`subagent-adapter.json` + `adapter.mjs`), and keeps an Aux-Pane Sidecar for local monthly credit tracking, CLI status, and settings.
 
 ## Features
 
