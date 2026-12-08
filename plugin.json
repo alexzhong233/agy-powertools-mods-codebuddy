@@ -1,7 +1,7 @@
 {
   "name": "agy-powertools-mods-codebuddy",
   "displayName": "CodeBuddy Subagent",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "author": "alexzhong233",
   "description": "Powertools Subagent Adapter Protocol v1 bridge for local CodeBuddy CLI, plus monthly credit tracker Aux-Pane.",
   "logo": "assets/logo.svg"

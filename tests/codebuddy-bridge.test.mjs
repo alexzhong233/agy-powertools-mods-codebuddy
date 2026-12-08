@@ -57,7 +57,7 @@ test('buildCodebuddyPermissionArgs maps each permission tier and disableAllTools
     '--tools', 'Read,Glob,Grep,Edit,Write,NotebookEdit,LSP',
     '--disallowedTools', 'Bash,PowerShell'
   ]);
-  assert.deepEqual(buildCodebuddyPermissionArgs('workspace-exec'), ['--permission-mode', 'bypassPermissions']);
+  assert.deepEqual(buildCodebuddyPermissionArgs('workspace-exec'), ['--permission-mode', 'auto']);
   assert.deepEqual(buildCodebuddyPermissionArgs('full-access'), ['--permission-mode', 'bypassPermissions']);
   assert.deepEqual(buildCodebuddyPermissionArgs('anything-else'), readOnly);
   assert.deepEqual(buildCodebuddyPermissionArgs('full-access', { disableAllTools: true }), [
@@ -100,7 +100,7 @@ test('buildCodebuddyResumeCommand quotes paths per platform and validates ids', 
 
 // isPathWithinWorkspace is an internal helper; exercise its observable effect
 // (workspace-write tool boundary enforcement) through the public runCodebuddyExec API.
-function execWithWorkspaceWrite(cwd, filePath) {
+function execWithWorkspaceWrite(cwd, filePath, permission = 'workspace-write') {
   const spawnFn = () => {
     const child = new EventEmitter();
     child.stdout = new EventEmitter();
@@ -143,7 +143,7 @@ function execWithWorkspaceWrite(cwd, filePath) {
     binPath: 'codebuddy',
     prompt: 'write a file',
     cwd,
-    permission: 'workspace-write',
+    permission,
     env: { PATH: '/usr/bin' },
     platform: 'linux',
     spawnFn,
@@ -174,6 +174,27 @@ test('workspace-write rejects traversal and outside paths but permits in-workspa
   const nestedInside = await execWithWorkspaceWrite(cwd, 'sub/inside.txt');
   assert.equal(nestedInside.ok, true, nestedInside.error);
   assert.deepEqual(nestedInside.touchedFiles[0], { path: 'sub/inside.txt', added: 1, removed: 0 });
+});
+
+test('workspace-exec enforces write boundary while full-access permits outside paths', async () => {
+  const cwd = makeTempDir('workspace-exec');
+  const outside = resolve(cwd, '..', 'outside.txt');
+
+  const traversal = await execWithWorkspaceWrite(cwd, '../outside.txt', 'workspace-exec');
+  assert.equal(traversal.ok, false);
+  assert.equal(traversal.code, 'workspace-boundary-violation');
+
+  const absoluteOutside = await execWithWorkspaceWrite(cwd, outside, 'workspace-exec');
+  assert.equal(absoluteOutside.code, 'workspace-boundary-violation');
+
+  const emptyPath = await execWithWorkspaceWrite(cwd, '   ', 'workspace-exec');
+  assert.equal(emptyPath.code, 'workspace-boundary-violation');
+
+  const nestedInside = await execWithWorkspaceWrite(cwd, 'sub/inside.txt', 'workspace-exec');
+  assert.equal(nestedInside.ok, true, nestedInside.error);
+
+  const fullAccessOutside = await execWithWorkspaceWrite(cwd, outside, 'full-access');
+  assert.equal(fullAccessOutside.ok, true, fullAccessOutside.error);
 });
 
 test('buildCodebuddyChildEnv strips unsafe keys, sets NO_COLOR, and never adds personal paths', async () => {

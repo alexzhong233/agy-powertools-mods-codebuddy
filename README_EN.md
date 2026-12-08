@@ -1,11 +1,11 @@
 # agy-powertools-mods-codebuddy
 
-An independent CodeBuddy companion mod (v0.2.0): it bridges the user's **local** `codebuddy` CLI into Powertools' native Subagents panel and official MCP through the Companion Subagent Adapter Protocol v1 (`subagent-adapter.json` + `adapter.mjs`), and keeps an Aux-Pane Sidecar for local monthly credit tracking, CLI status, and settings.
+An independent CodeBuddy companion mod (v0.2.2): it bridges the user's **local** `codebuddy` CLI into Powertools' native Subagents panel and official MCP through the Companion Subagent Adapter Protocol v1 (`subagent-adapter.json` + `adapter.mjs`), and keeps an Aux-Pane Sidecar for local monthly credit tracking, CLI status, and settings.
 
 ## Features
 
 - **Native subagent backend**: registered via `subagent-adapter.json` (schemaVersion 1) and served by `adapter.mjs`, exposed in Powertools' native Subagents panel and official MCP endpoints (`mod:codebuddy::default` / `mod:codebuddy::<model>`); supports streaming, session resume, and effort levels.
-- **Four permission tiers**: `read-only`, `workspace-write`, `workspace-exec`, `full-access`. `workspace-write` enforces a workspace boundary guard and disables shell tools.
+- **Four permission tiers**: `read-only` (read-only allowlist), `workspace-write` (workspace boundary guard, shell tools disabled), `workspace-exec` (`--permission-mode auto` security reviewer + workspace write-path boundary guard), and `full-access` (`bypassPermissions` while keeping CodeBuddy's HIGH/CRITICAL guard).
 - **Zero duplicate UI / MCP**: the former standalone MCP (`mcp_config.json` / `codebuddy-mcp`) as well as duplicate worker cards and model/effort/permission/enable toggles already handled by Powertools have been removed.
 - **Aux-Pane sidecar**: focused strictly on monthly local credit tracking, CLI/catalog status, monthly credit limit & reset day settings, and a manual GitHub Release update check.
 - **Zero dependencies**: installer and runtime use only Node.js built-in modules.
